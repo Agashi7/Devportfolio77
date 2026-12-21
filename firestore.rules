@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'a.agashi2001@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 180 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidBoundedList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    // ---- Entity validation blueprints ----
+    function isValidSiteContent(data) {
+      return data.keys().hasAll([
+          'profile', 'hero', 'proofMetrics', 'sectionCopy', 'demoLab',
+          'services', 'skills', 'caseStudies', 'testimonials', 'starterKits',
+          'processSteps', 'engagementModels', 'estimatorProjectTypes',
+          'estimatorAddons', 'footer', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'profile', 'hero', 'proofMetrics', 'sectionCopy', 'demoLab',
+          'services', 'skills', 'caseStudies', 'testimonials', 'starterKits',
+          'processSteps', 'engagementModels', 'estimatorProjectTypes',
+          'estimatorAddons', 'footer', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.profile is map &&
+        data.hero is map &&
+        isValidBoundedList(data.proofMetrics, 8) &&
+        (data.proofMetrics.size() == 0 || data.proofMetrics[0] is map) &&
+        data.sectionCopy is map &&
+        data.demoLab is map &&
+        isValidBoundedList(data.services, 20) &&
+        (data.services.size() == 0 || data.services[0] is map) &&
+        isValidBoundedList(data.skills, 40) &&
+        (data.skills.size() == 0 || data.skills[0] is map) &&
+        isValidBoundedList(data.caseStudies, 30) &&
+        (data.caseStudies.size() == 0 || data.caseStudies[0] is map) &&
+        isValidBoundedList(data.testimonials, 20) &&
+        (data.testimonials.size() == 0 || data.testimonials[0] is map) &&
+        isValidBoundedList(data.starterKits, 20) &&
+        (data.starterKits.size() == 0 || data.starterKits[0] is map) &&
+        isValidBoundedList(data.processSteps, 12) &&
+        (data.processSteps.size() == 0 || data.processSteps[0] is map) &&
+        isValidBoundedList(data.engagementModels, 10) &&
+        (data.engagementModels.size() == 0 || data.engagementModels[0] is map) &&
+        isValidBoundedList(data.estimatorProjectTypes, 20) &&
+        (data.estimatorProjectTypes.size() == 0 || data.estimatorProjectTypes[0] is map) &&
+        isValidBoundedList(data.estimatorAddons, 30) &&
+        (data.estimatorAddons.size() == 0 || data.estimatorAddons[0] is map) &&
+        data.footer is map &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidInquiryFields(data) {
+      return (data.track == 'project' || data.track == 'kit' || data.track == 'call') &&
+        (data.status == 'New' || data.status == 'Replied' || data.status == 'Scoped' || data.status == 'Archived') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.company is string && data.company.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.budget is string && data.budget.size() <= 80 &&
+        data.timeline is string && data.timeline.size() <= 80 &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 3000 &&
+        (data.currency == 'USD' || data.currency == 'INR') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInquiryCreate(data) {
+      return data.keys().hasAll([
+          'track', 'status', 'name', 'email', 'phone', 'company',
+          'subject', 'budget', 'timeline', 'details', 'currency', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'track', 'status', 'name', 'email', 'phone', 'company',
+          'subject', 'budget', 'timeline', 'details', 'currency', 'createdAt'
+        ]) &&
+        isValidInquiryFields(data) &&
+        data.status == 'New' &&
+        data.createdAt == request.time;
+    }
+
+    function isValidInquiryUpdate(data) {
+      return data.keys().hasAll([
+          'track', 'status', 'name', 'email', 'phone', 'company',
+          'subject', 'budget', 'timeline', 'details', 'currency', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'track', 'status', 'name', 'email', 'phone', 'company',
+          'subject', 'budget', 'timeline', 'details', 'currency', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidInquiryFields(data) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSubscriberCreate(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    // ---- Health check document (read-only ping) ----
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // ---- Published Portfolio CMS Content ----
+    match /site_content/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+
+      allow create: if isValidId(docId) &&
+        docId == 'main' &&
+        isSignedIn() &&
+        isValidSiteContent(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(docId) &&
+        docId == 'main' &&
+        isSignedIn() &&
+        isValidSiteContent(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'profile', 'hero', 'proofMetrics', 'sectionCopy', 'demoLab',
+          'services', 'skills', 'caseStudies', 'testimonials', 'starterKits',
+          'processSteps', 'engagementModels', 'estimatorProjectTypes',
+          'estimatorAddons', 'footer', 'updatedAt', 'updatedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isValidId(docId) && docId == 'main' && isAdmin();
+    }
+
+    // ---- Private Client Inquiries (PII isolated) ----
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Public validated inquiry submission — cannot set status other than 'New'
+      allow create: if isValidId(inquiryId) && isValidInquiryCreate(incoming());
+
+      // Admin-only status triage update — createdAt is immutable
+      allow update: if isSignedIn() &&
+        isValidId(inquiryId) &&
+        isValidInquiryUpdate(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // ---- Private Newsletter Subscribers (PII isolated) ----
+    match /subscribers/{subscriberId} {
+      allow get: if isValidId(subscriberId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subscriberId) && isValidSubscriberCreate(incoming());
+      allow update: if false;
+      allow delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    // ---- Trusted Admin Allowlist (no client writes) ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

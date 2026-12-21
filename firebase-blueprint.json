@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Published portfolio CMS content edited by the administrator and read publicly by portfolio visitors.",
+      "type": "object",
+      "properties": {
+        "profile": { "type": "object", "description": "Brand name, role, location, availability, email, phones, and hero image." },
+        "hero": { "type": "object", "description": "Hero headline, subheadline, CTA labels, and trust notes." },
+        "proofMetrics": { "type": "array", "description": "Up to 8 KPI proof metric objects shown in the hero strip." },
+        "sectionCopy": { "type": "object", "description": "Kickers, titles, and subtitles for each portfolio section." },
+        "demoLab": { "type": "object", "description": "Interactive demo studio modules, prompts, RAG queries, MCP tools, and tasks." },
+        "services": { "type": "array", "description": "Up to 20 freelance service offerings." },
+        "skills": { "type": "array", "description": "Up to 40 technical skill entries." },
+        "caseStudies": { "type": "array", "description": "Up to 30 portfolio case study entries." },
+        "testimonials": { "type": "array", "description": "Up to 20 client testimonials." },
+        "starterKits": { "type": "array", "description": "Up to 20 ready-to-launch blueprint kits." },
+        "processSteps": { "type": "array", "description": "Up to 12 workflow steps." },
+        "engagementModels": { "type": "array", "description": "Up to 10 hiring/retainer plans." },
+        "estimatorProjectTypes": { "type": "array", "description": "Up to 20 estimator project categories." },
+        "estimatorAddons": { "type": "array", "description": "Up to 30 estimator add-on options." },
+        "footer": { "type": "object", "description": "Footer tagline, newsletter copy, and contact form heading." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the latest admin publish." },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Firebase UID of the admin who last updated the site." }
+      },
+      "required": [
+        "profile",
+        "hero",
+        "proofMetrics",
+        "sectionCopy",
+        "demoLab",
+        "services",
+        "skills",
+        "caseStudies",
+        "testimonials",
+        "starterKits",
+        "processSteps",
+        "engagementModels",
+        "estimatorProjectTypes",
+        "estimatorAddons",
+        "footer",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Private client project inquiry or discovery call brief containing PII. Write-only for public visitors, readable and manageable strictly by admins.",
+      "type": "object",
+      "properties": {
+        "track": { "type": "string", "enum": ["project", "kit", "call"], "description": "Inquiry submission track." },
+        "status": { "type": "string", "enum": ["New", "Replied", "Scoped", "Archived"], "description": "Workflow triage status." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Client full name." },
+        "email": { "type": "string", "format": "email", "maxLength": 180, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", "description": "Client email address." },
+        "phone": { "type": "string", "maxLength": 40, "description": "Optional phone or WhatsApp number." },
+        "company": { "type": "string", "maxLength": 120, "description": "Optional company or brand name." },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Project title or scope summary." },
+        "budget": { "type": "string", "maxLength": 80, "description": "Target budget range string." },
+        "timeline": { "type": "string", "maxLength": 80, "description": "Preferred delivery timeline." },
+        "details": { "type": "string", "minLength": 1, "maxLength": 3000, "description": "Project notes and requirements." },
+        "currency": { "type": "string", "enum": ["USD", "INR"], "description": "Currency selected during submission." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last status update by admin." }
+      },
+      "required": [
+        "track",
+        "status",
+        "name",
+        "email",
+        "phone",
+        "company",
+        "subject",
+        "budget",
+        "timeline",
+        "details",
+        "currency",
+        "createdAt"
+      ]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Private newsletter email subscriber record. Write-only for public visitors, readable and deletable strictly by admins.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 180, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", "description": "Subscriber email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of subscription." }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted allowlist of additional admin UIDs managed exclusively via Firebase console.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 180, "description": "Verified email address of the admin." },
+        "role": { "type": "string", "enum": ["admin"], "description": "Fixed admin role." }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/site_content/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Published portfolio CMS document (docId: 'main'). Public get access; admin-only writes."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Private client project briefs and contact submissions. Public validated create; admin-only read/list/update/delete."
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/Subscriber" },
+      "description": "Private newsletter subscriber emails. Public validated create; admin-only read/list/delete."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin allowlist collection for secondary administrators. No client writes allowed."
+    }
+  }
+}
